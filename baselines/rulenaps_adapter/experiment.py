@@ -25,7 +25,6 @@ def run_experiment(
     dataset,
     device: torch.device,
     compute_hop_distance: bool = False,
-    threads: int = 16,
     eval_config: Config = None,
 ) -> tuple[list[dict], dict, dict]:
     """Run RuleNaps with the given hyperparameters and return the evaluated rules and metrics.
@@ -37,7 +36,6 @@ def run_experiment(
         dataset:              pre-built dataset, shared across calls to avoid reloading
         device:               torch device for RuleEvaluator
         compute_hop_distance: whether to annotate rules with hop distances (slow; skip for HPO)
-        threads:              torch CPU threads for RuleNaps training (default: 16, as the authors)
         eval_config:          config override for evaluation (e.g. filter_rules=False); defaults to config
 
     Returns:
@@ -48,7 +46,7 @@ def run_experiment(
     if eval_config is None:
         eval_config = config
     run_dir = Path(run_dir)
-    summary = run(config, split='all', params=params, out_dir=run_dir, threads=threads)
+    summary = run(config, split='all', params=params, out_dir=run_dir)
     rules, _ = convert_run(config, str(run_dir), config.max_antecedent_size)
     averages = evaluate_run(eval_config, str(run_dir), dataset=dataset, device=device,
                             compute_hop_distance=compute_hop_distance)

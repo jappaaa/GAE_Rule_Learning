@@ -33,7 +33,7 @@ DEFAULT_PARAMS = {
 }
 
 
-def run(config: Config, split: str = 'all', params: dict = None, out_dir: str = None, threads: int = 16) -> dict:
+def run(config: Config, split: str = 'all', params: dict = None, out_dir: str = None) -> dict:
     """Train RuleNaps on the exported transactions and return the run summary written by train_rulenaps.py.
 
     With split='all', the .dat holds all train rows followed by all val rows (LeakDBDataset assigns the split by
@@ -69,7 +69,6 @@ def run(config: Config, split: str = 'all', params: dict = None, out_dir: str = 
         '--out-dir', str(out_dir),
         '--params', json.dumps(merged_params),
         '--seed', str(config.random_seed),
-        '--threads', str(threads),  # torch intra-op CPU threads; 16 matches the authors' setting
     ]
     # cwd is the RuleNaps src dir because some RuleNaps modules use paths relative to it
     subprocess.run(cmd, cwd=RULENAPS_DIR / 'src', check=True)
@@ -84,7 +83,6 @@ if __name__ == '__main__':
                         help="default: all, so RuleNaps' train/validation cut matches config.train_ratio")
     parser.add_argument('--params', default='{}', help='JSON dict overriding DEFAULT_PARAMS, e.g. \'{"epochs": 2}\'')
     parser.add_argument('--out-dir', default=None, help='default: <results_dir>/rulenaps/run_<timestamp>')
-    parser.add_argument('--threads', type=int, default=16, help='torch CPU threads (default: 16, as the authors)')
     args = parser.parse_args()
 
-    run(Config(), split=args.split, params=json.loads(args.params), out_dir=args.out_dir, threads=args.threads)
+    run(Config(), split=args.split, params=json.loads(args.params), out_dir=args.out_dir)

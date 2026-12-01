@@ -39,13 +39,11 @@ def main():
     parser.add_argument('--out-dir', required=True, help='directory for all output files')
     parser.add_argument('--params', default='{}', help='JSON dict of NetworkParameters overriding BASE_PARAMETERS')
     parser.add_argument('--seed', type=int, default=1)
-    parser.add_argument('--threads', type=int, default=16)
     args = parser.parse_args()
 
     overrides = json.loads(args.params)
     os.makedirs(args.out_dir, exist_ok=True)
     utils.seed.fix_random_seed(args.seed)
-    torch.set_num_threads(args.threads)
 
     parameters = get_new_updated_instance_given_parameter_dict(BASE_PARAMETERS, overrides)
     # all RuleNaps output file names are derived from base_name (+ a parameter suffix); no ground truth is available
@@ -78,7 +76,6 @@ def main():
         'loss_file': loss_file,
         'overrides': overrides,
         'seed': args.seed,
-        'threads': args.threads,
         'final_validation_loss': final_validation_loss,
         'runtime_training_s': round(training_time, 1),
         'runtime_total_s': round(total_time, 1),

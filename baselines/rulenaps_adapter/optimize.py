@@ -96,13 +96,12 @@ def _coverage_constraint(trial: optuna.trial.FrozenTrial) -> list[float]:
 
 
 def _objective(trial: optuna.Trial, objective: str, min_coverage: float | None, config: Config, eval_config: Config,
-               dataset, device: torch.device, run_dir: Path, threads: int) -> float:
+               dataset, device: torch.device, run_dir: Path) -> float:
     """Train RuleNaps with the sampled parameters, evaluate its rules, and return the objective value."""
     params = sample_params(trial)
     trial_dir = run_dir / f'trial_{trial.number:04d}'
 
-    rules, averages, summary = run_experiment(config, params, trial_dir, dataset, device,
-                                               threads=threads, eval_config=eval_config)
+    rules, averages, summary = run_experiment(config, params, trial_dir, dataset, device, eval_config=eval_config)
 
     trial.set_user_attr('final_validation_loss', summary['final_validation_loss'])
     trial.set_user_attr('n_rules', len(rules))
@@ -134,7 +133,7 @@ def best_trial(study: optuna.Study, min_coverage: float | None) -> optuna.trial.
     return pick(completed, key=lambda t: t.value)
 
 
-def run_hpo(config: Config, objective: str, study_name: str, n_trials: int, n_lhs: int, threads: int,
+def run_hpo(config: Config, objective: str, study_name: str, n_trials: int, n_lhs: int,
             min_coverage: float | None = None) -> tuple[optuna.Study, optuna.trial.FrozenTrial | None]:
     """Create (or resume) the study, run trials until it holds n_trials finished trials, and return the best trial."""
     device = torch.device(config.device if config.device else ('cuda' if torch.cuda.is_available() else 'cpu'))
@@ -188,8 +187,7 @@ def run_hpo(config: Config, objective: str, study_name: str, n_trials: int, n_lh
     if n_remaining > 0:
         # a crashing RuleNaps subprocess marks that trial as failed instead of stopping the study
         study.optimize(
-            lambda trial: _objective(trial, objective, min_coverage, config, eval_config, dataset, device, run_dir,
-                                     threads),
+            lambda trial: _objective(trial, objective, min_coverage, config, eval_config, dataset, device, run_dir),
             n_trials=n_remaining, callbacks=[_log_trial], catch=(subprocess.CalledProcessError,),
         )
 
@@ -212,14 +210,13 @@ if __name__ == '__main__':
     parser.add_argument('--study-name', default=None, help='default: rulenaps_<objective>; reuse a name to resume')
     parser.add_argument('--n-trials', type=int, default=25, help='total number of trials (default: 25, as the authors)')
     parser.add_argument('--n-lhs', type=int, default=5, help='Latin hypercube start trials (default: 5, as the authors)')
-    parser.add_argument('--threads', type=int, default=16, help='torch CPU threads per RuleNaps run (default: 16)')
     parser.add_argument('--min-coverage', type=float, default=config.hpo_min_coverage,
                         help=f'coverage constraint (default: config.hpo_min_coverage = {config.hpo_min_coverage}); -1 disables it')
     args = parser.parse_args()
 
     min_coverage = None if args.min_coverage is None or args.min_coverage < 0 else args.min_coverage
     study, best = run_hpo(config, args.objective, args.study_name or f'rulenaps_{args.objective}',
-                          args.n_trials, args.n_lhs, args.threads, min_coverage)
+                          args.n_trials, args.n_lhs, min_coverage)
     if best is None:
         print(f"\nNo feasible trial found (min_coverage={min_coverage})")
     else:
