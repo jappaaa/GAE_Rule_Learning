@@ -97,13 +97,20 @@ def run_experiment(config: Config, out_dir: str = None, dataset=None, device: to
     return rules, averages, summary
 
 
+def _unit_interval(value: str) -> float:
+    f = float(value)
+    if not 0.0 <= f <= 1.0:
+        raise argparse.ArgumentTypeError(f"must be between 0 and 1, got {f}")
+    return f
+
+
 if __name__ == '__main__':
     config = Config()
     parser = argparse.ArgumentParser(description='Mine and evaluate FP-growth rules with RuleEvaluator')
-    parser.add_argument('--min-support', type=float, default=config.min_support_fp,
+    parser.add_argument('--min-support', type=_unit_interval, default=config.min_support_fp,
                         help=f'default: config.antecedent_threshold ({config.antecedent_threshold}), the same '
                              'antecedent-probability threshold GAE/Aerial use (see config.min_support_fp)')
-    parser.add_argument('--min-confidence', type=float, default=config.min_confidence_fp,
+    parser.add_argument('--min-confidence', type=_unit_interval, default=config.min_confidence_fp,
                         help=f'default: config.consequent_threshold ({config.consequent_threshold}), the same '
                              'consequent-probability threshold GAE/Aerial use (see config.min_confidence_fp)')
     parser.add_argument('--out-dir', default=None, help='default: <results_dir>/fp_growth/run_<timestamp>')
