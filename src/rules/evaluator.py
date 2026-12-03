@@ -83,7 +83,7 @@ class RuleEvaluator:
 
         # support_full is an input to every other metric
         if metrics:
-            support_full, _ = self._compute_support(full_cols)
+            support_full, _ = self._compute_support(full_cols, chunk_size=self.config.evaluation_batch_size)
             averages['support'] = round(support_full.mean().item(), 4)
             for rule, v in zip(rules, support_full.tolist()):
                 rule['support'] = round(v, 4)
@@ -92,7 +92,8 @@ class RuleEvaluator:
         needs_zhang = 'zhang' in metrics or 'confidence_zhang' in metrics
 
         if needs_confidence or 'coverage' in metrics:
-            support_ant, covered = self._compute_support(ant_cols, track_coverage='coverage' in metrics)
+            support_ant, covered = self._compute_support(
+                ant_cols, chunk_size=self.config.evaluation_batch_size, track_coverage='coverage' in metrics)
             averages['support_ant'] = round(support_ant.mean().item(), 4)
             for rule, v in zip(rules, support_ant.tolist()):
                 rule['support_ant'] = round(v, 4)
@@ -105,7 +106,7 @@ class RuleEvaluator:
                     rule['confidence'] = round(v, 4)
 
         if 'lift' in metrics or needs_zhang:
-            support_con, _ = self._compute_support(con_cols)
+            support_con, _ = self._compute_support(con_cols, chunk_size=self.config.evaluation_batch_size)
 
         if 'lift' in metrics:
             lift = self._compute_lift(confidence, support_con)
