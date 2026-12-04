@@ -11,6 +11,7 @@ import json
 import math
 import os
 import subprocess
+import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -19,7 +20,8 @@ from src.utils.config import Config
 
 ADAPTER_DIR = Path(__file__).resolve().parent
 RULENAPS_DIR = ADAPTER_DIR.parent / 'rulenaps'
-RULENAPS_PYTHON = RULENAPS_DIR / '.venv' / 'Scripts' / 'python.exe'  # Windows venv layout
+# venv layout differs by OS: Windows uses .venv/Scripts/python.exe, Linux (Snellius) uses .venv/bin/python
+RULENAPS_PYTHON = RULENAPS_DIR / '.venv' / ('Scripts/python.exe' if sys.platform == 'win32' else 'bin/python')
 TRAIN_SCRIPT = ADAPTER_DIR / 'train_rulenaps.py'
 
 # Hyperparameters applied on top of RuleNaps' BASE_PARAMETERS. These are the authors' tuned values for synthetic
