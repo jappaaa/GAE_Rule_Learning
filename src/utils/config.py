@@ -43,7 +43,7 @@ class Config:
     data_seed: int = 42
 
     # Dataset
-    ditec_network: str = "CTOWN_1GB_24H"  # which of the 36 DiTEC-WDN networks to use (only read when dataset_name == "ditec_wdn")
+    ditec_network: str = "19PipeSystem_4GB_1Y"  # which of the 36 DiTEC-WDN networks to use (only read when dataset_name == "ditec_wdn")
     scenarios: list = field(default_factory=lambda: list(range(1, 2))) # Although we do not change its contents, default factory is used to avoid sharing same list amongst different instances
     data_fraction: float = 1.0  # fraction of timestamps per scenario to use (most useful when only one scenario is used); delete processed dir when changing
     n_bins: int = 10
