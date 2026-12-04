@@ -40,6 +40,20 @@ conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r
 echo "Creating conda environment 'gae_env'..."
 conda create -n gae_env python=3.12 -y
 
+# RuleNaps (baselines/rulenaps/) is gitignored and transferred separately via scp/rsync -- this step
+# must run after that manual transfer, since it installs into baselines/rulenaps/requirements.txt.
+# Uses a throwaway conda env only to get a Python 3.9 interpreter; the actual RuleNaps venv this
+# creates is self-contained and independent of conda once created (see run.py's RULENAPS_PYTHON).
+# Runs here, before gae_env is activated: once gae_env's bin/ is on PATH, conda's own launcher script
+# resolves "python3" via PATH instead of its own interpreter and breaks (gae_env has no conda package).
+echo ""
+echo "=== Creating RuleNaps Python 3.9 venv ==="
+conda create -n rulenaps_bootstrap python=3.9 -y
+conda run -n rulenaps_bootstrap python -m venv baselines/rulenaps/.venv
+baselines/rulenaps/.venv/bin/pip install --upgrade pip
+baselines/rulenaps/.venv/bin/pip install -r baselines/rulenaps/requirements.txt
+conda env remove -n rulenaps_bootstrap -y
+
 # Activate environment
 echo "Activating environment..."
 source activate gae_env
@@ -94,18 +108,6 @@ except ImportError as e:
 "
 echo "Check that supported CUDA version is higher/equal to the one of torch"
 nvidia-smi
-
-# RuleNaps (baselines/rulenaps/) is gitignored and transferred separately via scp/rsync -- this step
-# must run after that manual transfer, since it installs into baselines/rulenaps/requirements.txt.
-# Uses a throwaway conda env only to get a Python 3.9 interpreter; the actual RuleNaps venv this
-# creates is self-contained and independent of conda once created (see run.py's RULENAPS_PYTHON).
-echo ""
-echo "=== Creating RuleNaps Python 3.9 venv ==="
-conda create -n rulenaps_bootstrap python=3.9 -y
-conda run -n rulenaps_bootstrap python -m venv baselines/rulenaps/.venv
-baselines/rulenaps/.venv/bin/pip install --upgrade pip
-baselines/rulenaps/.venv/bin/pip install -r baselines/rulenaps/requirements.txt
-conda env remove -n rulenaps_bootstrap -y
 
 echo ""
 echo "=== Environment Setup Completed ==="
