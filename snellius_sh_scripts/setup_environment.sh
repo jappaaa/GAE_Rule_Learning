@@ -49,7 +49,7 @@ conda create -n gae_env python=3.12 -y
 echo ""
 echo "=== Creating RuleNaps Python 3.9 venv ==="
 conda create -n rulenaps_bootstrap python=3.9 -y
-conda run -n rulenaps_bootstrap python -m venv baselines/rulenaps/.venv
+conda run -n rulenaps_bootstrap python -m venv --copies baselines/rulenaps/.venv        # use --copies to ensure the python interpreter from conda gets copied into the venv, as the conda env gets deleted after
 baselines/rulenaps/.venv/bin/pip install --upgrade pip
 baselines/rulenaps/.venv/bin/pip install -r baselines/rulenaps/requirements.txt
 conda env remove -n rulenaps_bootstrap -y
