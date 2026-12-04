@@ -42,17 +42,17 @@ conda create -n gae_env python=3.12 -y
 
 # RuleNaps (baselines/rulenaps/) is gitignored and transferred separately via scp/rsync -- this step
 # must run after that manual transfer, since it installs into baselines/rulenaps/requirements.txt.
-# Uses a throwaway conda env only to get a Python 3.9 interpreter; the actual RuleNaps venv this
-# creates is self-contained and independent of conda once created (see run.py's RULENAPS_PYTHON).
+# Uses a conda env only to get a Python 3.9 interpreter for the venv -- this env must NOT be removed
+# afterward: venv never copies the standard library, only the executable, so the venv keeps depending
+# on this env's lib/python3.9 (via pyvenv.cfg's "home") for every future run, not just at creation time.
 # Runs here, before gae_env is activated: once gae_env's bin/ is on PATH, conda's own launcher script
 # resolves "python3" via PATH instead of its own interpreter and breaks (gae_env has no conda package).
 echo ""
 echo "=== Creating RuleNaps Python 3.9 venv ==="
 conda create -n rulenaps_bootstrap python=3.9 -y
-conda run -n rulenaps_bootstrap python -m venv --copies baselines/rulenaps/.venv        # use --copies to ensure the python interpreter from conda gets copied into the venv, as the conda env gets deleted after
+conda run -n rulenaps_bootstrap python -m venv baselines/rulenaps/.venv
 baselines/rulenaps/.venv/bin/pip install --upgrade pip
 baselines/rulenaps/.venv/bin/pip install -r baselines/rulenaps/requirements.txt
-conda env remove -n rulenaps_bootstrap -y
 
 # Activate environment
 echo "Activating environment..."
