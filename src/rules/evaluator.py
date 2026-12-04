@@ -72,6 +72,11 @@ class RuleEvaluator:
         if unknown:
             raise ValueError(f"Unknown metrics: {unknown}. Supported: {SUPPORTED_METRICS}")
 
+        # A trial that extracts an excessive number of rules is as degenerate as one with none: the chunked
+        # matmul below costs O(n_rules), so skip it rather than let one trial burn hours (see hpo_max_rules).
+        if self.config.hpo_max_rules is not None and len(rules) > self.config.hpo_max_rules:
+            return rules, {}
+
         # One Python pass to extract column indices per rule — avoids building three large
         # (n_rules, n_items) mask tensors upfront, which would be gigabytes for millions of rules
         ant_cols  = [[self.item_to_col[tuple(i)] for i in r['antecedent']] for r in rules]

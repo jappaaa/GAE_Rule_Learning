@@ -74,6 +74,7 @@ class Config:
     epochs: int = 30
     patience: int = 15
     batch_size: int = 256
+    num_workers: int = 0  # DataLoader worker processes; >0 overlaps disk reads of graph_*.pt with GPU compute
     use_masking: bool = True    
     mask_validation: bool = True      # mask the validation graphs such that val and train tasks are better aligned
     mask_ratio: float = 0.8          # ratio of sensors per graph that are masked
@@ -115,6 +116,7 @@ class Config:
     hpo_seed_lambda: float = 1.0    # weight on std(val_loss) penalty when hpo_n_seeds > 1
     hpo_enable_pruning: bool = False # prune bad trials early using intermediate val loss
     hpo_min_coverage: float = None   # if set, trials whose rules cover less than this fraction of transactions are infeasible (Optuna constraint); currently only used by the RuleNaps HPO
+    hpo_max_rules: int = None        # if set, RuleEvaluator.evaluate() skips scoring (score 0.0) for rule sets larger than this; set by each baseline's run_hpo(), left None outside HPO
 
     # Results — defaults to results/<dataset_name>; see __post_init__
     results_dir: str = None

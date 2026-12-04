@@ -86,10 +86,11 @@ def _objective(
     model.load_state_dict(checkpoint['model_state_dict'])
     model.eval()
 
-    # Override extraction settings for HPO: evaluate all rules (no filter) and
-    # skip hop distance computation to keep each trial fast
+    # Override extraction settings for HPO: evaluate all rules (no filter), skip hop distance
+    # computation, and cap evaluation cost for trials that extract an excessive number of rules
     config.filter_rules = False
     config.compute_hop_distance = False
+    config.hpo_max_rules = 5_000_000
 
     extractor = RuleExtractor(model, dataset.gb, dataset, config, device)
     rules = extractor.extract()
@@ -107,6 +108,7 @@ def _objective(
     score = averages.get('confidence_zhang', 0.0)
 
     trial.set_user_attr('n_rules', len(rules))
+    trial.set_user_attr('too_many_rules', len(rules) > config.hpo_max_rules)
     for metric, value in averages.items():
         trial.set_user_attr(f'avg_{metric}', value)
 

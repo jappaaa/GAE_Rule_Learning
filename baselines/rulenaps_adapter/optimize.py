@@ -105,6 +105,7 @@ def _objective(trial: optuna.Trial, objective: str, min_coverage: float | None, 
 
     trial.set_user_attr('final_validation_loss', summary['final_validation_loss'])
     trial.set_user_attr('n_rules', len(rules))
+    trial.set_user_attr('too_many_rules', len(rules) > eval_config.hpo_max_rules)
     trial.set_user_attr('n_rule_lines_raw', summary['n_rule_lines'])
     trial.set_user_attr('runtime_training_s', summary['runtime_training_s'])
     for metric, value in averages.items():
@@ -140,9 +141,10 @@ def run_hpo(config: Config, objective: str, study_name: str, n_trials: int, n_lh
     dataset = build_dataset(config)  # (re)builds the processed dir if missing; shared by all trials for rule evaluation
     export(config, split='all')  # always re-export, so the .dat used by RuleNaps matches the current dataset.parquet
 
-    # same evaluation settings as the GAE HPO (src/hpo/optimize.py): all rules, no hop distances
+    # same evaluation settings as the GAE HPO (src/hpo/optimize.py): all rules, no hop distances, capped evaluation cost
     eval_config = copy.deepcopy(config)
     eval_config.filter_rules = False
+    eval_config.hpo_max_rules = 5_000_000
 
     run_dir = Path(config.results_dir) / 'rulenaps' / 'hpo' / f'study_{study_name}'
     run_dir.mkdir(parents=True, exist_ok=True)
