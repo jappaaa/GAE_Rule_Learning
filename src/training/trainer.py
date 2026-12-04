@@ -23,10 +23,12 @@ class Trainer:
         self.train_loader = DataLoader(
             dataset, batch_size=config.batch_size,
             sampler=SubsetRandomSampler(dataset.train_indices),
+            num_workers=config.num_workers,
         )
         self.val_loader = DataLoader(
             dataset, batch_size=config.batch_size,
             sampler=SubsetRandomSampler(dataset.val_indices),
+            num_workers=config.num_workers,
         )
 
         self.masker = Masker(model.gb, config)
