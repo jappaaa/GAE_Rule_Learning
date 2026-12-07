@@ -26,6 +26,12 @@ SCRIPT_NAME=$(basename "$PYTHON_SCRIPT" .py)
 #SBATCH --output=HPO_logs/slurm_${SCRIPT_NAME}_%j.out
 #SBATCH --error=HPO_logs/slurm_${SCRIPT_NAME}_%j.err
 
+
+#This file was used to test the exact behavior of snellius. It confirms the suspicion
+#that the after the first shell command/whiteline/comment, no more #SBATCH commands
+#are interpreted and therefore the original example used contained a bug, i.e.,
+#the last three slurm commands were ignored
+
 # Create output directory if it doesn't exist
 mkdir -p out
 mkdir -p HPO_logs
