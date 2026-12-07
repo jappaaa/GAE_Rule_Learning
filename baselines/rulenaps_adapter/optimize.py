@@ -127,7 +127,7 @@ def _objective(trial: optuna.Trial, objective: str, min_coverage: float | None, 
 
 def best_trial(study: optuna.Study, min_coverage: float | None) -> optuna.trial.FrozenTrial | None:
     """Best completed trial, restricted to feasible trials when a coverage constraint is used; None if there is none."""
-    completed = [t for t in study.trials if t.state == optuna.trial.TrialState.COMPLETE]
+    completed = study.get_trials(states=(optuna.trial.TrialState.COMPLETE,))
     if min_coverage is not None:
         completed = [t for t in completed if t.user_attrs.get('feasible', False)]
     if not completed:
@@ -187,7 +187,7 @@ def run_hpo(config: Config, objective: str, study_name: str, n_trials: int, n_lh
               f"cov={a.get('avg_coverage', 0.0):.3f} | {trial.params}")
 
     # only completed trials count, so a resumed study still reaches n_trials after failed trials
-    n_remaining = n_trials - len([t for t in study.trials if t.state == optuna.trial.TrialState.COMPLETE])
+    n_remaining = n_trials - len(study.get_trials(deepcopy=False, states=(optuna.trial.TrialState.COMPLETE,)))
     if n_remaining > 0:
         # a crashing RuleNaps subprocess marks that trial as failed instead of stopping the study
         study.optimize(

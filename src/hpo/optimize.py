@@ -164,10 +164,13 @@ def run_hpo(
             f"| {trial.params}"
         )
 
-    study.optimize(
-        lambda trial: _objective(trial, base_config, dataset, device, run_dir),
-        n_trials=base_config.hpo_n_trials,
-        callbacks=[_log_trial],
-    )
+    # only completed trials count, so a resumed study still reaches hpo_n_trials after failed trials
+    n_remaining = base_config.hpo_n_trials - len(study.get_trials(deepcopy=False, states=(optuna.trial.TrialState.COMPLETE,)))
+    if n_remaining > 0:
+        study.optimize(
+            lambda trial: _objective(trial, base_config, dataset, device, run_dir),
+            n_trials=n_remaining,
+            callbacks=[_log_trial],
+        )
 
     return study

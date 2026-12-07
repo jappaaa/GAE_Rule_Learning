@@ -98,7 +98,7 @@ def _objective(trial: optuna.Trial, config: Config, eval_config: Config, dataset
 
 def best_trial(study: optuna.Study) -> optuna.trial.FrozenTrial | None:
     """Best completed trial, or None if there is none."""
-    completed = [t for t in study.trials if t.state == optuna.trial.TrialState.COMPLETE]
+    completed = study.get_trials(states=(optuna.trial.TrialState.COMPLETE,))
     if not completed:
         return None
     return max(completed, key=lambda t: t.value)
@@ -152,7 +152,7 @@ def run_hpo(config: Config, study_name: str, n_trials: int) -> tuple[optuna.Stud
         )
 
     # only completed trials count, so a resumed study still reaches n_trials after failed trials
-    n_remaining = n_trials - len([t for t in study.trials if t.state == optuna.trial.TrialState.COMPLETE])
+    n_remaining = n_trials - len(study.get_trials(deepcopy=False, states=(optuna.trial.TrialState.COMPLETE,)))
     if n_remaining > 0:
         study.optimize(
             lambda trial: _objective(trial, config, eval_config, dataset, device, run_dir),

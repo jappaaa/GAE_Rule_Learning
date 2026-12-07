@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 
+import optuna
 import torch
 
 from src.hpo.optimize import run_hpo
@@ -58,6 +59,10 @@ def main(args):
     study = run_hpo(config, dataset, device, run_dir)
 
     # ----------------------------------------------------------------- results
+    if not study.get_trials(states=(optuna.trial.TrialState.COMPLETE,)):
+        print("\nNo completed trial found")
+        return
+
     best = study.best_trial
     print(f"\nHPO complete — best trial #{best.number}: score={best.value:.4f} "
           f"(conf={best.user_attrs.get('avg_confidence', 0.0):.3f} "
