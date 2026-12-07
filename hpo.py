@@ -1,4 +1,6 @@
+import argparse
 import json
+import os
 from pathlib import Path
 
 import torch
@@ -8,20 +10,22 @@ from src.utils.config import Config
 from src.utils.dataset_factory import build_dataset
 
 
-def main():
+def main(args):
     # ------------------------------------------------------------------ config
-    config = Config()
-    # Set graph-level params here (these are fixed across all trials because
-    # changing them would require rebuilding the dataset):
-    #   config.scenarios         = list(range(1, 6))
+    config = Config(
+        dataset_name=args.dataset_name,
+        data_dir=os.path.join(args.data_root, args.dataset_name),
+        hpo_study_name=args.study_name,
+        hpo_n_trials=args.n_trials,
+    )
+    # Set other graph-level params here (these are fixed across all trials because
+    # changing them would require rebuilding the dataset) e.g.:
     #   config.n_bins            = 9
     #   config.virtual_node_mode = 'type_interconnected'
     #   config.onehot_bin_features = False
     #   ...
     #
-    # Set HPO params here:
-    #   config.hpo_n_trials      = 50
-    #   config.hpo_study_name    = 'gae_hpo'
+    # Set other HPO params here e.g.:
     #   config.hpo_patience      = 10
     #   config.hpo_enable_pruning = False
 
@@ -83,4 +87,9 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    parser = argparse.ArgumentParser(description='Run GAE hyperparameter optimization with Optuna')
+    parser.add_argument('--dataset-name', default='leakdb', help='leakdb, ditec_wdn, or lbnl_b59 (see src/utils/dataset_factory.py)')
+    parser.add_argument('--data-root', default='data', help="directory containing one subfolder per dataset (default: local 'data/'; pass the scratch path on Snellius)")
+    parser.add_argument('--study-name', default='gae_hpo', help='Optuna study name; reuse a name to resume')
+    parser.add_argument('--n-trials', type=int, default=25, help='total number of trials (default: 25)')
+    main(parser.parse_args())

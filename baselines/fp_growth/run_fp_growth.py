@@ -1,7 +1,8 @@
 """Standalone FP-growth baseline: mine rules and evaluate them with the project's RuleEvaluator.
 
 Runs in the project environment. Usage, from the project root:
-    python -m baselines.fp_growth.run_fp_growth [--out-dir results/<dataset>/fp_growth/run_<timestamp>] [--no-hop-distance]
+    python -m baselines.fp_growth.run_fp_growth [--dataset-name leakdb] [--data-root data] \
+        [--out-dir results/<dataset>/fp_growth/run_<timestamp>] [--no-hop-distance]
 
 Unlike the Aerial/RuleNaps baselines, FP-growth needs no export/train/convert steps and has no tunable
 hyperparameters to search (its thresholds mirror the GAE's own, fixed everywhere -- see docs/experiment_plan.md),
@@ -22,6 +23,7 @@ Writes to --out-dir:
 """
 import argparse
 import json
+import os
 from datetime import datetime
 from pathlib import Path
 
@@ -105,20 +107,24 @@ def _unit_interval(value: str) -> float:
 
 
 if __name__ == '__main__':
-    config = Config()
     parser = argparse.ArgumentParser(description='Mine and evaluate FP-growth rules with RuleEvaluator')
-    parser.add_argument('--min-support', type=_unit_interval, default=config.min_support_fp,
-                        help=f'default: config.antecedent_threshold ({config.antecedent_threshold}), the same '
+    parser.add_argument('--dataset-name', default='leakdb', help='leakdb, ditec_wdn, or lbnl_b59 (see src/utils/dataset_factory.py)')
+    parser.add_argument('--data-root', default='data', help="directory containing one subfolder per dataset (default: local 'data/'; pass the scratch path on Snellius)")
+    parser.add_argument('--min-support', type=_unit_interval, default=None,
+                        help='default: config.antecedent_threshold, the same '
                              'antecedent-probability threshold GAE/Aerial use (see config.min_support_fp)')
-    parser.add_argument('--min-confidence', type=_unit_interval, default=config.min_confidence_fp,
-                        help=f'default: config.consequent_threshold ({config.consequent_threshold}), the same '
+    parser.add_argument('--min-confidence', type=_unit_interval, default=None,
+                        help='default: config.consequent_threshold, the same '
                              'consequent-probability threshold GAE/Aerial use (see config.min_confidence_fp)')
     parser.add_argument('--out-dir', default=None, help='default: <results_dir>/fp_growth/run_<timestamp>')
     parser.add_argument('--no-hop-distance', action='store_true', help='skip the hop distance computation')
     args = parser.parse_args()
 
-    config.min_support_fp = args.min_support
-    config.min_confidence_fp = args.min_confidence
+    config = Config(dataset_name=args.dataset_name, data_dir=os.path.join(args.data_root, args.dataset_name))
+    if args.min_support is not None:
+        config.min_support_fp = args.min_support
+    if args.min_confidence is not None:
+        config.min_confidence_fp = args.min_confidence
 
     _, averages, summary = run_experiment(config, out_dir=args.out_dir,
                                           compute_hop_distance=False if args.no_hop_distance else None)

@@ -1,7 +1,8 @@
 """Step 5 of the RuleNaps baseline: tune RuleNaps' hyperparameters with Optuna.
 
 Runs in the project environment. Usage, from the project root:
-    python -m baselines.rulenaps_adapter.optimize --objective val_loss|rule_metrics [--min-coverage 1.0]
+    python -m baselines.rulenaps_adapter.optimize [--dataset-name leakdb] [--data-root data] \
+        --objective val_loss|rule_metrics [--min-coverage 1.0]
 
 Builds the processed dataset if it is missing and re-exports the transactions itself, so neither main.py nor
 export.py has to be run first.
@@ -33,6 +34,7 @@ import argparse
 import copy
 import json
 import math
+import os
 import subprocess
 from pathlib import Path
 
@@ -205,17 +207,19 @@ def run_hpo(config: Config, objective: str, study_name: str, n_trials: int, n_lh
 
 
 if __name__ == '__main__':
-    config = Config()
     parser = argparse.ArgumentParser(description='Tune RuleNaps hyperparameters with Optuna')
-    parser.add_argument('--objective', default='val_loss', choices=list(OBJECTIVE_DIRECTIONS),
-                        help="val_loss: the authors' objective (minimized); rule_metrics: average of each rule's confidence × zhang (maximized)")
+    parser.add_argument('--dataset-name', default='leakdb', help='leakdb, ditec_wdn, or lbnl_b59 (see src/utils/dataset_factory.py)')
+    parser.add_argument('--data-root', default='data', help="directory containing one subfolder per dataset (default: local 'data/'; pass the scratch path on Snellius)")
+    parser.add_argument('--objective', default='rule_metrics', choices=list(OBJECTIVE_DIRECTIONS),
+                        help="rule_metrics: average of each rule's confidence × zhang (maximized), consistent with the other methods; val_loss: the authors' own objective (minimized)")
     parser.add_argument('--study-name', default=None, help='default: rulenaps_<objective>; reuse a name to resume')
     parser.add_argument('--n-trials', type=int, default=25, help='total number of trials (default: 25, as the authors)')
     parser.add_argument('--n-lhs', type=int, default=5, help='Latin hypercube start trials (default: 5, as the authors)')
-    parser.add_argument('--min-coverage', type=float, default=config.hpo_min_coverage,
-                        help=f'coverage constraint (default: config.hpo_min_coverage = {config.hpo_min_coverage}); -1 disables it')
+    parser.add_argument('--min-coverage', type=float, default=None,
+                        help='coverage constraint, fraction of transactions rules must cover to be feasible (default: None/disabled); -1 also disables it')
     args = parser.parse_args()
 
+    config = Config(dataset_name=args.dataset_name, data_dir=os.path.join(args.data_root, args.dataset_name))
     min_coverage = None if args.min_coverage is None or args.min_coverage < 0 else args.min_coverage
     study, best = run_hpo(config, args.objective, args.study_name or f'rulenaps_{args.objective}',
                           args.n_trials, args.n_lhs, min_coverage)

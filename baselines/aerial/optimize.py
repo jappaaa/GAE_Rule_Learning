@@ -1,7 +1,8 @@
 """Step 5 of the Aerial baseline: tune Aerial's hyperparameters with Optuna.
 
 Runs in the project environment. Usage, from the project root (after export.py):
-    python -m baselines.aerial.optimize [--study-name aerial_confidence_zhang] [--n-trials 25]
+    python -m baselines.aerial.optimize [--dataset-name leakdb] [--data-root data] \
+        [--study-name aerial_confidence_zhang] [--n-trials 25]
 
 Builds the processed dataset if it is missing and re-exports the train-split transactions itself, so neither
 main.py nor export.py has to be run first.
@@ -24,6 +25,7 @@ comment above sample_params() and docs/experiment_plan.md for the reasoning behi
 import argparse
 import copy
 import json
+import os
 from pathlib import Path
 
 import optuna
@@ -172,12 +174,15 @@ def run_hpo(config: Config, study_name: str, n_trials: int) -> tuple[optuna.Stud
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Tune Aerial hyperparameters with Optuna')
+    parser.add_argument('--dataset-name', default='leakdb', help='leakdb, ditec_wdn, or lbnl_b59 (see src/utils/dataset_factory.py)')
+    parser.add_argument('--data-root', default='data', help="directory containing one subfolder per dataset (default: local 'data/'; pass the scratch path on Snellius)")
     parser.add_argument('--study-name', default='aerial_confidence_zhang',
                         help='default: aerial_confidence_zhang; reuse a name to resume')
     parser.add_argument('--n-trials', type=int, default=25, help='total number of trials (default: 25)')
     args = parser.parse_args()
 
-    study, best = run_hpo(Config(), args.study_name, args.n_trials)
+    config = Config(dataset_name=args.dataset_name, data_dir=os.path.join(args.data_root, args.dataset_name))
+    study, best = run_hpo(config, args.study_name, args.n_trials)
     if best is None:
         print("\nNo completed trial found")
     else:
