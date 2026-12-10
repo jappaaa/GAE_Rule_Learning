@@ -36,9 +36,11 @@ echo "Accepting conda Terms of Service..."
 conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/main
 conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r
 
-# Create conda environment
+# Create conda environment (idempotent -- conda create errors out, aborting this script via "set -e",
+# if the env already exists, so this script can be safely resubmitted later, e.g. to rebuild the
+# RuleNaps venv below after a requirements.txt change, without redoing the main environment)
 echo "Creating conda environment 'gae_env'..."
-conda create -n gae_env python=3.12 -y
+conda env list | grep -q "^gae_env " || conda create -n gae_env python=3.12 -y
 
 # RuleNaps (baselines/rulenaps/) is gitignored and transferred separately via scp/rsync -- this step
 # must run after that manual transfer, since it installs into baselines/rulenaps/requirements.txt.
@@ -49,10 +51,13 @@ conda create -n gae_env python=3.12 -y
 # resolves "python3" via PATH instead of its own interpreter and breaks (gae_env has no conda package).
 echo ""
 echo "=== Creating RuleNaps Python 3.9 venv ==="
-conda create -n rulenaps_bootstrap python=3.9 -y
+conda env list | grep -q "^rulenaps_bootstrap " || conda create -n rulenaps_bootstrap python=3.9 -y
+rm -rf baselines/rulenaps/.venv
 conda run -n rulenaps_bootstrap python -m venv baselines/rulenaps/.venv
 baselines/rulenaps/.venv/bin/pip install --upgrade pip
 baselines/rulenaps/.venv/bin/pip install -r baselines/rulenaps/requirements.txt
+echo "RuleNaps venv torch:"
+baselines/rulenaps/.venv/bin/python -c "import torch; print(torch.__version__); print('CUDA available:', torch.cuda.is_available())"
 
 # Activate environment
 echo "Activating environment..."
