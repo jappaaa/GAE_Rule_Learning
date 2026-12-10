@@ -29,8 +29,10 @@ visualizations/
 lib/
 results_scratch/
 
-# Vendored baseline repos — copied without .git/license, not ours to publish (see SOURCE.md)
-baselines/rulenaps/
+# Vendored baseline repos — copied without .git/license, not ours to publish (see SOURCE.md).
+# Must be "/*", not a bare trailing-slash directory match: git refuses to re-include a file
+# (via baselines/rulenaps/.gitignore's own "!requirements.txt") inside a wholesale-excluded directory.
+baselines/rulenaps/*
 
 # Private planning notes
 docs/
