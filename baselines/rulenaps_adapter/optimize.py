@@ -137,7 +137,8 @@ def best_trial(study: optuna.Study, min_coverage: float | None) -> optuna.trial.
 
 
 def run_hpo(config: Config, objective: str, study_name: str, n_trials: int, n_lhs: int,
-            min_coverage: float | None = None) -> tuple[optuna.Study, optuna.trial.FrozenTrial | None]:
+            min_coverage: float | None = None, max_antecedent_size: int | None = 2,
+            split_consequents: bool = True) -> tuple[optuna.Study, optuna.trial.FrozenTrial | None]:
     """Create (or resume) the study, run trials until it holds n_trials finished trials, and return the best trial."""
     device = torch.device(config.device if config.device else ('cuda' if torch.cuda.is_available() else 'cpu'))
     dataset = build_dataset(config)  # (re)builds the processed dir if missing; shared by all trials for rule evaluation
@@ -147,6 +148,8 @@ def run_hpo(config: Config, objective: str, study_name: str, n_trials: int, n_lh
     eval_config = copy.deepcopy(config)
     eval_config.filter_rules = False
     eval_config.hpo_max_rules = 5_000_000
+    eval_config.max_antecedent_size = max_antecedent_size
+    eval_config.split_consequents = split_consequents
 
     run_dir = Path(config.results_dir) / 'rulenaps' / 'hpo' / f'study_{study_name}'
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -217,12 +220,18 @@ if __name__ == '__main__':
     parser.add_argument('--n-lhs', type=int, default=5, help='Latin hypercube start trials (default: 5, as the authors)')
     parser.add_argument('--min-coverage', type=float, default=None,
                         help='coverage constraint, fraction of transactions rules must cover to be feasible (default: None/disabled); -1 also disables it')
+    parser.add_argument('--max-antecedent-size', type=int, default=2,
+                        help='default: 2, same as FPExtractor/GAE/Aerial; use -1 for no limit')
+    parser.add_argument('--no-split-consequents', action='store_true',
+                        help='keep multi-item tails as one conjunctive consequent instead of splitting them')
     args = parser.parse_args()
 
     config = Config(dataset_name=args.dataset_name, data_dir=os.path.join(args.data_root, args.dataset_name))
     min_coverage = None if args.min_coverage is None or args.min_coverage < 0 else args.min_coverage
+    max_antecedent_size = None if args.max_antecedent_size == -1 else args.max_antecedent_size
     study, best = run_hpo(config, args.objective, args.study_name or f'rulenaps_{args.objective}',
-                          args.n_trials, args.n_lhs, min_coverage)
+                          args.n_trials, args.n_lhs, min_coverage, max_antecedent_size,
+                          not args.no_split_consequents)
     if best is None:
         print(f"\nNo feasible trial found (min_coverage={min_coverage})")
     else:

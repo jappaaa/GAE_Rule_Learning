@@ -47,7 +47,7 @@ def run_experiment(
         eval_config = config
     run_dir = Path(run_dir)
     summary = run(config, split='all', params=params, out_dir=run_dir)
-    rules, _ = convert_run(config, str(run_dir), config.max_antecedent_size)
+    rules, _ = convert_run(config, str(run_dir), eval_config.max_antecedent_size, eval_config.split_consequents)
     averages = evaluate_run(eval_config, str(run_dir), dataset=dataset, device=device,
                             compute_hop_distance=compute_hop_distance)
     return rules, averages, summary
