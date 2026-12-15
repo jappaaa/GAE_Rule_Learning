@@ -23,8 +23,8 @@ def _sample_params(trial: optuna.Trial, base_config: Config) -> Config:
 
     # -- Model architecture --
     config.hidden_channels = trial.suggest_categorical('hidden_channels', [8, 16, 32, 64, 128])
-    config.latent_channels = trial.suggest_categorical('latent_channels', [4, 8, 16])
-    config.num_layers = trial.suggest_int('num_layers', 5, 8)
+    config.latent_channels = trial.suggest_categorical('latent_channels', [2, 4, 8, 16])
+    config.num_layers = trial.suggest_int('num_layers', 5, 10)
     config.encoder_type = trial.suggest_categorical('encoder_type', ['sage', 'gat'])
     config.aggr = trial.suggest_categorical('aggr', ['sum', 'mean', 'max'])
     #config.norm_type = trial.suggest_categorical('norm_type', ['none', 'batch', 'layer'])
@@ -32,10 +32,10 @@ def _sample_params(trial: optuna.Trial, base_config: Config) -> Config:
 
     # -- Training --
     config.lr = trial.suggest_float('lr', 1e-4, 1e-2, log=True)     #sample on a log scale because orders of magnitude matter most
-    config.batch_size = trial.suggest_categorical('batch_size', [16, 32, 64, 128, 256])
-    config.epochs = trial.suggest_int('epochs', 2, 4)  #TODO: change back to larger range for actual optimization
+    config.batch_size = trial.suggest_categorical('batch_size', [32, 64, 128, 256])
+    config.epochs = trial.suggest_int('epochs', 2, 50)  #TODO: check whether the best trial is at the edge case, else might need to increase
     config.masking_strategy = trial.suggest_categorical('masking_strategy', ['remove', 'all_bins'])
-    config.mask_ratio = trial.suggest_float('mask_ratio', 0.5, 0.9)
+    config.mask_ratio = trial.suggest_float('mask_ratio', 0.6, 0.95) #TODO: check whether the best trial is at the edge case, else might need to increase
 
     # Override patience with the HPO-fixed value so each trial uses the same stopping criterion
     config.patience = base_config.hpo_patience
@@ -86,11 +86,9 @@ def _objective(
     model.load_state_dict(checkpoint['model_state_dict'])
     model.eval()
 
-    # Override extraction settings for HPO: evaluate all rules (no filter), skip hop distance
-    # computation, and cap evaluation cost for trials that extract an excessive number of rules
+    # Override extraction settings for HPO: evaluate all rules (no filter), skip hop distance computation
     config.filter_rules = False
     config.compute_hop_distance = False
-    config.hpo_max_rules = 5_000_000
 
     extractor = RuleExtractor(model, dataset.gb, dataset, config, device)
     rules = extractor.extract()
@@ -108,7 +106,6 @@ def _objective(
     score = averages.get('confidence_zhang', 0.0)
 
     trial.set_user_attr('n_rules', len(rules))
-    trial.set_user_attr('too_many_rules', len(rules) > config.hpo_max_rules)
     for metric, value in averages.items():
         trial.set_user_attr(f'avg_{metric}', value)
 

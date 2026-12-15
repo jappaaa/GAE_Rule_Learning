@@ -75,7 +75,7 @@ class HeteroGNNEncoder(nn.Module):
             conv_dict = {}
             for edge_type in edge_types:
                 src_type, _, dst_type = edge_type
-                # use GAT for sensor→virtual edges when requested, to learn per-sensor importance weights
+                # if configured use GAT for sensor→virtual edges when requested, to learn per-sensor importance weights
                 if gat_for_sensor_virtual and src_type == 'sensor' and dst_type in self._VIRTUAL_DST_TYPES:
                     conv_dict[edge_type] = GATConv((-1, -1), out, add_self_loops=False)
                 elif conv_type == 'gat':

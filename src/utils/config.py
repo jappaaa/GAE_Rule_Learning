@@ -86,7 +86,7 @@ class Config:
     filter_consequents_by_hops: bool = False  # if set to true, only sensors within the receptive field of the antecedents are considered as consequents
     rules_path: str = 'rules/rules.json'
     extraction_batch_size: int = 2048
-    evaluation_batch_size: int = 2048  # rules per chunk in RuleEvaluator._compute_support (memory/speed tradeoff)
+    evaluation_batch_size: int = 4096  # rules per chunk in RuleEvaluator._compute_support (memory/speed tradeoff)
     antecedent_threshold: float = 0.2
     consequent_threshold: float = 0.8
     max_antecedent_size: int = 2

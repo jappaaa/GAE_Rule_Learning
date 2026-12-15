@@ -123,7 +123,6 @@ def _objective(trial: optuna.Trial, config: Config, eval_config: Config, dataset
     )
 
     trial.set_user_attr('n_rules', len(rules))
-    trial.set_user_attr('too_many_rules', len(rules) > eval_config.hpo_max_rules)
     trial.set_user_attr('runtime_training_s', summary['runtime_training_s'])
     for metric, value in averages.items():
         trial.set_user_attr(f'avg_{metric}', value)
@@ -156,10 +155,9 @@ def run_hpo(config: Config, study_name: str, n_trials: int) -> tuple[optuna.Stud
     dataset = build_dataset(config)  # (re)builds the processed dir if missing; shared by all trials for rule evaluation
     export(config, split='train')  # always re-export, so the transactions Aerial trains on match the current dataset.parquet
 
-    # same evaluation settings as the GAE/RuleNaps HPO: all rules, no filtering, capped evaluation cost
+    # same evaluation settings as the GAE/RuleNaps HPO: all rules, no filtering
     eval_config = copy.deepcopy(config)
     eval_config.filter_rules = False
-    eval_config.hpo_max_rules = 5_000_000
 
     run_dir = Path(config.results_dir) / 'aerial' / 'hpo' / f'study_{study_name}'
     run_dir.mkdir(parents=True, exist_ok=True)
