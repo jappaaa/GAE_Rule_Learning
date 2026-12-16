@@ -14,17 +14,22 @@ from src.training.trainer import Trainer
 from src.utils.config import Config
 
 
-def _save_rules_output(evaluated_rules, averages, all_rules, run_dir, tag, config):
-    """Same convention as main.py's _save_rules_output(); duplicated here to avoid an import from the entry script."""
-    rows = []
-    for r in evaluated_rules:
-        row = {'antecedent': str(r['antecedent']), 'consequent': str(r['consequent'])}
-        for k in ('support', 'support_ant', 'confidence', 'lift', 'zhang', 'confidence_zhang', 'hop_distance_min', 'hop_distance_max'):
-            if k in r:
-                row[k] = r[k]
-        rows.append(row)
-    rules_df = pd.DataFrame(rows)
-    rules_df.to_csv(run_dir / f'rules_{tag}.csv', index=False)
+def _save_rules_output(evaluated_rules, averages, all_rules, run_dir, tag, config, save_full_rules=True):
+    """Same convention as main.py's _save_rules_output(); duplicated here to avoid an import from the entry script.
+
+    rules_<tag>.csv (every rule, uncapped -- HPO trials run with filter_rules=False is only written when save_full_rules is True; 
+    run_<tag>.json (top 10 rules + averages) is always written.
+    """
+    if save_full_rules:
+        rows = []
+        for r in evaluated_rules:
+            row = {'antecedent': str(r['antecedent']), 'consequent': str(r['consequent'])}
+            for k in ('support', 'support_ant', 'confidence', 'lift', 'zhang', 'confidence_zhang', 'hop_distance_min', 'hop_distance_max'):
+                if k in r:
+                    row[k] = r[k]
+            rows.append(row)
+        rules_df = pd.DataFrame(rows)
+        rules_df.to_csv(run_dir / f'rules_{tag}.csv', index=False)
 
     results = {
         'tag': tag,
@@ -47,7 +52,7 @@ def _sample_params(trial: optuna.Trial, base_config: Config) -> Config:
     config = copy.deepcopy(base_config)
 
     # -- Model architecture --
-    config.hidden_channels = trial.suggest_categorical('hidden_channels', [8, 16, 32, 64, 128])
+    config.hidden_channels = trial.suggest_categorical('hidden_channels', [8, 16, 32, 64])
     config.latent_channels = trial.suggest_categorical('latent_channels', [2, 4, 8, 16])
     config.num_layers = trial.suggest_int('num_layers', 5, 10)
     config.encoder_type = trial.suggest_categorical('encoder_type', ['sage', 'gat'])
@@ -130,7 +135,7 @@ def _objective(
         trial.set_user_attr('avg_confidence', 0.0)
         trial.set_user_attr('avg_zhang', 0.0)
         trial.set_user_attr('avg_confidence_zhang', 0.0)
-        _save_rules_output([], {}, rules, trial_dir, 'gae', config)
+        _save_rules_output([], {}, rules, trial_dir, 'gae', config, save_full_rules=False)
         return 0.0
 
     evaluator = RuleEvaluator(dataset, config, device, split='train')
@@ -142,7 +147,7 @@ def _objective(
     for metric, value in averages.items():
         trial.set_user_attr(f'avg_{metric}', value)
 
-    _save_rules_output(evaluated_rules, averages, rules, trial_dir, 'gae', config)
+    _save_rules_output(evaluated_rules, averages, rules, trial_dir, 'gae', config, save_full_rules=False)
 
     return score
 
@@ -156,7 +161,8 @@ def run_hpo(
     """Create (or resume) an Optuna study and run HPO for hpo_n_trials trials.
 
     Study metadata (params, objective values) is persisted in a SQLite database inside run_dir.
-    Each trial subdirectory holds its checkpoint, config, and rules_gae.csv/run_gae.json, and a
+    Each trial subdirectory holds its checkpoint, config, and run_gae.json (not the full rules_gae.csv,
+    which would hold every rule uncapped -- see _save_rules_output()'s save_full_rules), and a
     trials.csv summary (one row per trial, same as the Aerial/RuleNaps baselines' run_hpo()) is
     written on return.
 

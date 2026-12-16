@@ -40,18 +40,25 @@ def convert(raw_rules: list[dict]) -> list[dict]:
             for r in raw_rules]
 
 
-def convert_run(run_dir: str) -> tuple[list[dict], dict]:
-    """Convert the rules of one Aerial run (as written by train_aerial.py) and save them as converted_rules.json."""
-    with open(os.path.join(run_dir, 'rules.json')) as f:
-        raw = json.load(f)
+def convert_run(run_dir: str, raw_rules: list[dict] = None, save_full: bool = True) -> tuple[list[dict], dict]:
+    """Convert the rules of one Aerial run and save them as converted_rules.json.
 
-    rules = convert(raw['rules'])
-    stats = {'raw_rules': len(raw['rules']), 'converted_rules': len(rules)}
+    raw_rules can be passed directly (e.g. train()'s in-memory result['rules']) to skip reading rules.json
+    back from disk; otherwise it's loaded from run_dir/rules.json. converted_rules.json is only written when 
+    save_full is True; conversion_stats.json is always written.
+    """
+    if raw_rules is None:
+        with open(os.path.join(run_dir, 'rules.json')) as f:
+            raw_rules = json.load(f)['rules']
 
-    # named differently from RuleNaps' convert.py output (rules.json): here rules.json is already taken by the
-    # raw Aerial output written in train_aerial.py
-    with open(os.path.join(run_dir, 'converted_rules.json'), 'w') as f:
-        json.dump(rules, f)
+    rules = convert(raw_rules)
+    stats = {'raw_rules': len(raw_rules), 'converted_rules': len(rules)}
+
+    if save_full:
+        # named differently from RuleNaps' convert.py output (rules.json): here rules.json is already taken
+        # by the raw Aerial output written in train_aerial.py
+        with open(os.path.join(run_dir, 'converted_rules.json'), 'w') as f:
+            json.dump(rules, f)
     with open(os.path.join(run_dir, 'conversion_stats.json'), 'w') as f:
         json.dump(stats, f, indent=2)
     return rules, stats

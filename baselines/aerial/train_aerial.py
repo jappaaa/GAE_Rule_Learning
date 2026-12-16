@@ -51,8 +51,12 @@ def _default_rule_params(config: Config) -> dict:
 
 
 def train(config: Config, split: str = 'train', train_params: dict = None, rule_params: dict = None,
-          out_dir: str = None) -> dict:
-    """Train an Autoencoder on the exported transactions and extract rules from it, writing both to out_dir."""
+          out_dir: str = None, write_rules: bool = True) -> tuple[dict, dict]:
+    """Train an Autoencoder on the exported transactions and extract rules from it.
+
+    Always writes run_summary.json to out_dir and returns (result, summary). rules.json is only written to disk when write_rules
+    is True; result is returned in memory either way so callers can use it without reading it back.
+    """
     transactions_path = os.path.join(get_output_dir(config), f'transactions_{split}.parquet')
     if not os.path.exists(transactions_path):
         raise FileNotFoundError(f"{transactions_path} not found; run "
@@ -88,8 +92,9 @@ def train(config: Config, split: str = 'train', train_params: dict = None, rule_
         out_dir = os.path.join(config.results_dir, 'aerial', f'run_{timestamp}')
     os.makedirs(out_dir, exist_ok=True)
 
-    with open(os.path.join(out_dir, 'rules.json'), 'w') as f:
-        json.dump(result, f, indent=2)
+    if write_rules:
+        with open(os.path.join(out_dir, 'rules.json'), 'w') as f:
+            json.dump(result, f, indent=2)
 
     summary = {
         'split': split,
@@ -103,7 +108,7 @@ def train(config: Config, split: str = 'train', train_params: dict = None, rule_
     }
     with open(os.path.join(out_dir, 'run_summary.json'), 'w') as f:
         json.dump(summary, f, indent=2)
-    return summary
+    return result, summary
 
 
 if __name__ == '__main__':
@@ -117,7 +122,7 @@ if __name__ == '__main__':
     parser.add_argument('--out-dir', default=None, help='default: <results_dir>/aerial/run_<timestamp>')
     args = parser.parse_args()
 
-    summary = train(config, split=args.split, train_params=json.loads(args.train_params),
+    _, summary = train(config, split=args.split, train_params=json.loads(args.train_params),
                     rule_params=json.loads(args.rule_params), out_dir=args.out_dir)
     for k, v in summary.items():
         print(f"{k:<20} {v}")

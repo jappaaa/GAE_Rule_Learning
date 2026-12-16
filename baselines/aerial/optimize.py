@@ -119,7 +119,7 @@ def _objective(trial: optuna.Trial, config: Config, eval_config: Config, dataset
 
     rules, averages, summary = run_experiment(
         config, train_params, rule_params=None, run_dir=trial_dir, dataset=dataset, device=device,
-        eval_config=eval_config,
+        eval_config=eval_config, keep_full_rules=False,
     )
 
     trial.set_user_attr('n_rules', len(rules))
@@ -147,7 +147,9 @@ def run_hpo(config: Config, study_name: str, n_trials: int) -> tuple[optuna.Stud
 
     Writes to <results_dir>/aerial/hpo/study_<study_name>/:
         <study_name>.db   Optuna study (SQLite); rerunning with the same name resumes it
-        trial_XXXX/       Aerial run directory of each trial (rules.json, converted_rules.json, run_aerial.json, ...)
+        trial_XXXX/       Aerial run directory of each trial (run_summary.json, conversion_stats.json,
+                          run_aerial.json -- not the full rules.json/converted_rules.json/rules_aerial.csv,
+                          see run_experiment()'s keep_full_rules)
         trials.csv        one row per trial: sampled parameters, objective value and all logged metrics
         hpo_best.json     best trial and its parameters
     """

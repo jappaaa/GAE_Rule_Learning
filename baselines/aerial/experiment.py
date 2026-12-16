@@ -27,6 +27,7 @@ def run_experiment(
     device: torch.device,
     compute_hop_distance: bool = False,
     eval_config: Config = None,
+    keep_full_rules: bool = True,
 ) -> tuple[list[dict], dict, dict]:
     """Run Aerial with the given hyperparameters and return the evaluated rules and metrics.
 
@@ -43,6 +44,11 @@ def run_experiment(
         device:               torch device for RuleEvaluator
         compute_hop_distance: whether to annotate rules with hop distances (slow; skip for HPO)
         eval_config:          config override for evaluation (e.g. filter_rules=False); defaults to config
+        keep_full_rules:      if False, skip writing rules.json/converted_rules.json/rules_aerial.csv
+                               entirely -- these hold every mined rule uncapped and can reach multiple GB
+                               per run (e.g. during HPO). The data still flows through in memory either
+                               way; run_summary.json/conversion_stats.json/run_aerial.json (top 10 rules +
+                               averages) are always written.
 
     Returns:
         rules:    converted rules in project format [{antecedent, consequent}, ...]
@@ -52,8 +58,9 @@ def run_experiment(
     if eval_config is None:
         eval_config = config
     run_dir = Path(run_dir)
-    summary = train(config, split='train', train_params=train_params, rule_params=rule_params, out_dir=run_dir)
-    rules, _ = convert_run(str(run_dir))
+    result, summary = train(config, split='train', train_params=train_params, rule_params=rule_params,
+                            out_dir=run_dir, write_rules=keep_full_rules)
+    rules, _ = convert_run(str(run_dir), raw_rules=result['rules'], save_full=keep_full_rules)
     averages = evaluate_run(eval_config, str(run_dir), dataset=dataset, device=device,
-                            compute_hop_distance=compute_hop_distance)
+                            compute_hop_distance=compute_hop_distance, rules=rules, save_full=keep_full_rules)
     return rules, averages, summary
