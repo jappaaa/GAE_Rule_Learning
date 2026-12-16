@@ -116,7 +116,7 @@ class Config:
     # should be overwritten by CLI arguments
     hpo_n_trials: int = 2           # Set back to larger number for actual optimization if no CLI argument provided
     hpo_study_name: str = 'test'    # Note: to create new study, always change the name, if no CLI argument provided
-    hpo_patience: int = 20          # fixed patience for every HPO trial
+    hpo_patience: int = 10          # fixed patience for every HPO trial
 
     # only affect the HPO of GAE 
     hpo_n_seeds: int = 1            # seeds per trial; > 1 adds std penalty (multiplies compute)
