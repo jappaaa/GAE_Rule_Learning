@@ -43,9 +43,12 @@ class FPExtractor:
         item_cols = [c for c in self.dataset.df.columns if ';' in c]
         bool_df = train_df[item_cols].astype(bool)
 
-        print(f"  Mining frequent itemsets (min_support={self.config.min_support_fp}, max_len={self.config.max_antecedent_size + 1})...")   # max antecedents + 1 to also accomodate the consequent
+        # None means unbounded (same sentinel as RuleNaps' max_antecedent_size, see convert.py); mlxtend's own
+        # "no limit" value for max_len is also None, so no +1 offset applies in that case
+        max_len = None if self.config.max_antecedent_size is None else self.config.max_antecedent_size + 1
+        print(f"  Mining frequent itemsets (min_support={self.config.min_support_fp}, max_len={max_len})...")   # max antecedents + 1 to also accomodate the consequent
         t0 = timer()
-        freq_sets = fpgrowth(bool_df, min_support=self.config.min_support_fp, use_colnames=True, max_len=self.config.max_antecedent_size + 1)
+        freq_sets = fpgrowth(bool_df, min_support=self.config.min_support_fp, use_colnames=True, max_len=max_len)
         mining_time = timer() - t0
         print(f"  Found {len(freq_sets)} frequent itemsets in {mining_time:.1f}s")
 
@@ -79,8 +82,8 @@ class FPExtractor:
             if len(con_cols) != 1:
                 continue
 
-            # enforce max_antecedent_size
-            if len(ant_cols) > self.config.max_antecedent_size:
+            # enforce max_antecedent_size (None means unbounded, so every antecedent size passes)
+            if self.config.max_antecedent_size is not None and len(ant_cols) > self.config.max_antecedent_size:
                 continue
 
             antecedent = [col_to_item[c] for c in ant_cols]
