@@ -64,7 +64,7 @@ class LeakDBDataset(Dataset):
 
     @property
     def processed_file_names(self):
-        return ['dataset.parquet', 'dataset_categorical.parquet', 'metadata.json'] + [f'base_{s}.pt' for s in self.config.scenarios]
+        return ['sensor_df.parquet', 'dataset.parquet', 'dataset_categorical.parquet', 'metadata.json'] + [f'base_{s}.pt' for s in self.config.scenarios]
 
     def process(self):
         # --- Step 1: build tabular sensor DataFrame (one row per timestamp, one column per sensor) ---
@@ -101,6 +101,8 @@ class LeakDBDataset(Dataset):
         train_indices = list(range(n_train))
         val_indices   = list(range(n_train, n))
         df['split'] = ['train' if i < n_train else 'val' for i in range(n)]
+
+        df.to_parquet(os.path.join(self.processed_dir, 'sensor_df.parquet'))
 
         # --- Step 3: fit discretizers on training instances only ---
         # training df only containing training instances
