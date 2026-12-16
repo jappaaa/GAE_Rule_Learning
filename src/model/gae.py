@@ -47,19 +47,26 @@ class GraphAutoEncoder(nn.Module):
         self.decoder = InnerProductDecoder()
         self.gb = graph_builder
 
-    def forward(self, x_dict: dict, edge_index_dict: dict) -> dict:
+    def forward(self, x_dict: dict, edge_index_dict: dict, batch_dict: dict | None = None) -> dict:
         """Full autoencoder pass for inference: encode → decode → softmax.
 
         Returns softmax probability distributions per sensor type, ready for
         thresholding during rule extraction.
         Use encode() + decode() directly in the trainer to get raw logits for the loss.
         """
-        z_dict = self.encode(x_dict, edge_index_dict)
+        z_dict = self.encode(x_dict, edge_index_dict, batch_dict=batch_dict)
         logits = self.decode(z_dict)
         return {st: F.softmax(l, dim=-1) for st, l in logits.items()}
 
-    def encode(self, x_dict: dict, edge_index_dict: dict) -> dict:
-        """Return per-node-type embedding dicts."""
+    def encode(self, x_dict: dict, edge_index_dict: dict, batch_dict: dict | None = None) -> dict:
+        """Return per-node-type embedding dicts.
+
+        batch_dict (per-node-type graph-membership vectors) is only forwarded to HeteroGNNEncoder,
+        for its GraphNorm/PairNorm layers — the to_hetero()-wrapped GNNEncoder path doesn't accept it
+        (see the comment on Config.bidirectional_has_measure).
+        """
+        if isinstance(self.encoder, HeteroGNNEncoder):
+            return self.encoder(x_dict, edge_index_dict, batch_dict=batch_dict)
         return self.encoder(x_dict, edge_index_dict)
 
     def decode(self, z_dict: dict) -> dict:

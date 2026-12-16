@@ -74,15 +74,14 @@ def main(args):
     for k, v in best.params.items():
         print(f"  {k}: {v}")
 
+    # same shape as the Aerial/RuleNaps baselines' hpo_best.json: dump best.user_attrs wholesale
+    # (includes avg_confidence_zhang, avg_support, avg_lift, avg_coverage, etc., not just the subset
+    # printed above) rather than hand-picking fields, so no metric silently goes missing from the file
     best_result = {
         'best_trial': best.number,
-        'best_score': best.value,
-        'avg_confidence': best.user_attrs.get('avg_confidence'),
-        'avg_zhang': best.user_attrs.get('avg_zhang'),
-        'n_rules': best.user_attrs.get('n_rules'),
-        'best_val_loss': best.user_attrs.get('best_val_loss'),
-        'best_epoch': best.user_attrs.get('best_epoch'),
+        'best_value': best.value,
         'best_params': best.params,
+        'best_user_attrs': best.user_attrs,
     }
     out_path = run_dir / 'hpo_best.json'
     with open(out_path, 'w') as f:

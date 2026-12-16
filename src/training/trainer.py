@@ -112,7 +112,7 @@ class Trainer:
             if self.config.use_masking:
                 data = self.masker.apply(data)
             self.optimizer.zero_grad()
-            z_dict = self.model.encode(data.x_dict, data.edge_index_dict)
+            z_dict = self.model.encode(data.x_dict, data.edge_index_dict, batch_dict=data.batch_dict)
             loss = self._loss(z_dict, measured_by_ei)
             loss.backward()
             self.optimizer.step()
@@ -133,7 +133,7 @@ class Trainer:
                 measured_by_ei = data[('value_node', 'measured_by', 'sensor')].edge_index
                 if self.config.mask_validation:
                     data = self.masker.apply(data)
-                z_dict = self.model.encode(data.x_dict, data.edge_index_dict)
+                z_dict = self.model.encode(data.x_dict, data.edge_index_dict, batch_dict=data.batch_dict)
                 loss = self._loss(z_dict, measured_by_ei)
                 total_loss += loss.item()
                 progress.set_postfix(loss=f"{loss.item():.4f}")

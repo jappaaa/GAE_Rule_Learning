@@ -81,7 +81,7 @@ class RuleExtractor:
             batch = PyGBatch.from_data_list(graphs).to(self.device)
             self.model.eval()
             with torch.no_grad():
-                probs_batch = self.model(batch.x_dict, batch.edge_index_dict)
+                probs_batch = self.model(batch.x_dict, batch.edge_index_dict, batch_dict=batch.batch_dict)
             probs_split = {
                 st: probs_batch[st].view(len(batch_ants), n_sensors_by_type[st], -1)
                 for st in self.gb.SENSOR_TYPES
@@ -157,7 +157,7 @@ class RuleExtractor:
                 batch_data = PyGBatch.from_data_list(graphs).to(self.device)
                 self.model.eval()
                 with torch.no_grad():
-                    probs_batch = self.model(batch_data.x_dict, batch_data.edge_index_dict)
+                    probs_batch = self.model(batch_data.x_dict, batch_data.edge_index_dict, batch_dict=batch_data.batch_dict)
                 probs_split = {
                     st: probs_batch[st].view(len(batch_ants), n_sensors_by_type[st], -1)
                     for st in self.gb.SENSOR_TYPES
@@ -215,7 +215,7 @@ class RuleExtractor:
 
         self.model.eval()
         with torch.no_grad():
-            probs_batch = self.model(batch.x_dict, batch.edge_index_dict)
+            probs_batch = self.model(batch.x_dict, batch.edge_index_dict, batch_dict=batch.batch_dict)
 
         # split batched probs back into per-graph slices: [n_graphs, n_sensors_of_type, n_bins]
         n_sensors_by_type = {st: len(self.gb.sensor_indices_by_type[st]) for st in self.gb.SENSOR_TYPES}

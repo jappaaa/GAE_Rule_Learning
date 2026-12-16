@@ -1,6 +1,7 @@
 import torch.nn as nn
 import torch.nn.functional as F
 from torch_geometric.nn import SAGEConv, GATConv, HeteroConv
+from torch_geometric.nn.norm import GraphNorm, PairNorm
 
 
 def _make_norm(norm_type: str, channels: int) -> nn.Module:
@@ -8,7 +9,18 @@ def _make_norm(norm_type: str, channels: int) -> nn.Module:
         return nn.BatchNorm1d(channels)
     if norm_type == 'layer':
         return nn.LayerNorm(channels)
+    if norm_type == 'graph':
+        return GraphNorm(channels)
+    if norm_type == 'pair':
+        return PairNorm()  # normalizes per-graph relative to the node pool; no channels argument
     return nn.Identity()
+
+
+def _apply_norm(norm: nn.Module, x, batch=None):
+    """GraphNorm/PairNorm need the per-node batch vector to normalize per-graph; other norms don't take one."""
+    if isinstance(norm, (GraphNorm, PairNorm)):
+        return norm(x, batch=batch)
+    return norm(x)
 
 
 class GNNEncoder(nn.Module):
@@ -99,7 +111,7 @@ class HeteroGNNEncoder(nn.Module):
         else:
             self.value_node_out = nn.LazyLinear(latent_channels)
 
-    def forward(self, x_dict: dict, edge_index_dict: dict) -> dict:
+    def forward(self, x_dict: dict, edge_index_dict: dict, batch_dict: dict | None = None) -> dict:
         if self.use_input_projection:
             if self.value_node_projection_only:
                 # only project value_node; other types pass raw features into conv via lazy init
@@ -111,7 +123,10 @@ class HeteroGNNEncoder(nn.Module):
         for i, conv in enumerate(self.convs):
             x_dict = conv(x_dict, edge_index_dict)
             if i < len(self.convs) - 1:
-                x_dict = {nt: F.relu(self.norms[i][nt](x)) for nt, x in x_dict.items()}
+                x_dict = {
+                    nt: F.relu(_apply_norm(self.norms[i][nt], x, batch_dict[nt] if batch_dict else None))
+                    for nt, x in x_dict.items()
+                }
                 # HeteroConv drops value_node (never a destination); reinsert as source for next layer
                 x_dict['value_node'] = value_node_h
 

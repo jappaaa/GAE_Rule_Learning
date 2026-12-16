@@ -51,6 +51,9 @@ class Config:
 
     # Graph
     normalize_attributes: bool = False   # apply RobustScaler to input junction/pipe attributes
+    # if re-enabled: GNNEncoder (the to_hetero()-wrapped path used only when this is True) was never
+    # updated to pass a batch vector into its norm layers, so norm_type='graph'/'pair' would silently
+    # normalize across the whole mini-batch as one pool instead of per-graph — check before using
     bidirectional_has_measure: bool = False
     virtual_node_mode: str = 'type_interconnected'  # 'none', 'global', 'hierarchical', 'hierarchical_direct', or 'type_interconnected' if not none, set filter_consequents_by_hops to False
     onehot_bin_features: bool = False     # if True, value_node bin feature is one-hot (size max_bins); if False, normalized scalar (size 1); delete processed dir when changing
@@ -62,7 +65,7 @@ class Config:
     encoder_type: str = "sage"  # "sage" or "gat" are implemented
     num_layers: int = 5         # Important as this determines how far message travel through the graph
     aggr: str = "sum"           # how to combine messages from different edge types in heterogeneous GNN
-    norm_type: str = 'none'     # normalization between GNN layers: 'none', 'batch', or 'layer'
+    norm_type: str = 'none'     # normalization between GNN layers: 'none', 'batch', 'layer', 'graph' (GraphNorm), or 'pair' (PairNorm)
     gat_for_sensor_virtual: bool = False  # if True, use GAT (instead of encoder_type) for sensor→virtual edges to learn sensor importance weights
     use_input_projection: bool = True         # if True, project all node features to hidden_channels before GNN layers; if False, conv layers handle raw features via lazy init
     value_node_projection_only: bool = False   # if True (and use_input_projection=True), only project value_node; other node types keep raw features for conv to handle via lazy init

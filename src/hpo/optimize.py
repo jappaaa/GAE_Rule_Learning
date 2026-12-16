@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import optuna
+import pandas as pd
 import torch
 
 from src.model.gae import GraphAutoEncoder
@@ -11,6 +12,30 @@ from src.rules.evaluator import RuleEvaluator
 from src.rules.extractor import RuleExtractor
 from src.training.trainer import Trainer
 from src.utils.config import Config
+
+
+def _save_rules_output(evaluated_rules, averages, all_rules, run_dir, tag, config):
+    """Same convention as main.py's _save_rules_output(); duplicated here to avoid an import from the entry script."""
+    rows = []
+    for r in evaluated_rules:
+        row = {'antecedent': str(r['antecedent']), 'consequent': str(r['consequent'])}
+        for k in ('support', 'support_ant', 'confidence', 'lift', 'zhang', 'confidence_zhang', 'hop_distance_min', 'hop_distance_max'):
+            if k in r:
+                row[k] = r[k]
+        rows.append(row)
+    rules_df = pd.DataFrame(rows)
+    rules_df.to_csv(run_dir / f'rules_{tag}.csv', index=False)
+
+    results = {
+        'tag': tag,
+        'config': dataclasses.asdict(config),
+        'n_rules_total': len(all_rules),
+        'n_rules_after_filter': len(evaluated_rules),
+        'averages': averages,
+        'top_rules': evaluated_rules[:10],
+    }
+    with open(run_dir / f'run_{tag}.json', 'w') as f:
+        json.dump(results, f, indent=2)
 
 
 def _sample_params(trial: optuna.Trial, base_config: Config) -> Config:
@@ -27,8 +52,15 @@ def _sample_params(trial: optuna.Trial, base_config: Config) -> Config:
     config.num_layers = trial.suggest_int('num_layers', 5, 10)
     config.encoder_type = trial.suggest_categorical('encoder_type', ['sage', 'gat'])
     config.aggr = trial.suggest_categorical('aggr', ['sum', 'mean', 'max'])
-    #config.norm_type = trial.suggest_categorical('norm_type', ['none', 'batch', 'layer'])
-    config.gat_for_sensor_virtual = trial.suggest_categorical('gat_for_sensor_virtual', [True, False])
+    # 'batch' is excluded: BatchNorm's eval-mode running statistics are a poor fit for these
+    # non-i.i.d., temporally autocorrelated graph batches and were observed to destabilize training
+    config.norm_type = trial.suggest_categorical('norm_type', ['none', 'layer', 'graph', 'pair'])
+    # gat_for_sensor_virtual has no effect when encoder_type='gat' (every edge already uses GATConv
+    # in that case, see HeteroGNNEncoder); only sample it when it can actually change the model
+    config.gat_for_sensor_virtual = (
+        trial.suggest_categorical('gat_for_sensor_virtual', [True, False])
+        if config.encoder_type == 'sage' else False
+    )
 
     # -- Training --
     config.lr = trial.suggest_float('lr', 1e-4, 1e-2, log=True)     #sample on a log scale because orders of magnitude matter most
@@ -98,16 +130,19 @@ def _objective(
         trial.set_user_attr('avg_confidence', 0.0)
         trial.set_user_attr('avg_zhang', 0.0)
         trial.set_user_attr('avg_confidence_zhang', 0.0)
+        _save_rules_output([], {}, rules, trial_dir, 'gae', config)
         return 0.0
 
     evaluator = RuleEvaluator(dataset, config, device, split='train')
-    _, averages = evaluator.evaluate(rules)  # compute all metrics; confidence_zhang needs support_ant/con anyway
+    evaluated_rules, averages = evaluator.evaluate(rules)  # compute all metrics; confidence_zhang needs support_ant/con anyway
 
     score = averages.get('confidence_zhang', 0.0)
 
     trial.set_user_attr('n_rules', len(rules))
     for metric, value in averages.items():
         trial.set_user_attr(f'avg_{metric}', value)
+
+    _save_rules_output(evaluated_rules, averages, rules, trial_dir, 'gae', config)
 
     return score
 
@@ -120,8 +155,10 @@ def run_hpo(
 ) -> 'optuna.Study':
     """Create (or resume) an Optuna study and run HPO for hpo_n_trials trials.
 
-    Study metadata (params, objective values) is persisted in a SQLite database
-    inside run_dir. Model checkpoints and configs are saved in trial subdirectories.
+    Study metadata (params, objective values) is persisted in a SQLite database inside run_dir.
+    Each trial subdirectory holds its checkpoint, config, and rules_gae.csv/run_gae.json, and a
+    trials.csv summary (one row per trial, same as the Aerial/RuleNaps baselines' run_hpo()) is
+    written on return.
 
     Note: SQLite works correctly for sequential execution (n_jobs=1).
     For parallel workers, switch storage to:
@@ -170,4 +207,5 @@ def run_hpo(
             callbacks=[_log_trial],
         )
 
+    study.trials_dataframe().to_csv(run_dir / 'trials.csv', index=False)
     return study
