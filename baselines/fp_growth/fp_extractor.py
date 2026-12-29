@@ -89,6 +89,9 @@ class FPExtractor:
             antecedent = [col_to_item[c] for c in ant_cols]
             consequent = col_to_item[con_cols[0]]
 
+            # the following two checks should both be redundant because FP-growth would only extract patterns/rules observed in the data,
+            # impossible ones are not in the data and can therefore not be extracted.
+
             # reject antecedents where the same sensor appears with two different bins
             sensors_seen = set()
             valid = True
