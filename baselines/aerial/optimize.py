@@ -165,11 +165,17 @@ def run_hpo(config: Config, study_name: str, n_trials: int) -> tuple[optuna.Stud
     run_dir.mkdir(parents=True, exist_ok=True)
 
     optuna.logging.set_verbosity(optuna.logging.WARNING)
+    # Seeding the sampler only fixes the search trajectory going forward -- studies (or the parts of
+    # studies) that ran before this line was added used an unseeded TPESampler, so rerunning this HPO
+    # script from scratch with the same random_seed will not reproduce the exact same sequence of
+    # sampled hyperparameters for those earlier trials, even though each trial's own training is
+    # reproducible given the hyperparameters it happened to sample.
     study = optuna.create_study(
         study_name=study_name,
         storage=f'sqlite:///{run_dir / f"{study_name}.db"}',
         direction='maximize',
         load_if_exists=True,  # resumes an existing study with the same name
+        sampler=optuna.samplers.TPESampler(seed=config.random_seed),
     )
 
     def _log_trial(study: optuna.Study, trial: optuna.trial.FrozenTrial) -> None:

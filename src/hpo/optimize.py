@@ -1,48 +1,11 @@
 import copy
-import dataclasses
-import json
 from pathlib import Path
-from timeit import default_timer as timer
 
 import optuna
-import pandas as pd
 import torch
 
-from src.model.gae import GraphAutoEncoder
-from src.rules.evaluator import RuleEvaluator
-from src.rules.extractor import RuleExtractor
-from src.training.trainer import Trainer
+from src.experiment import run_experiment
 from src.utils.config import Config
-
-
-def _save_rules_output(evaluated_rules, averages, all_rules, run_dir, tag, config, save_full_rules=True):
-    """Same convention as main.py's _save_rules_output(); duplicated here to avoid an import from the entry script.
-
-    rules_<tag>.csv (every rule, uncapped -- HPO trials run with filter_rules=False, so this can reach
-    multiple GB per trial) is only written when save_full_rules is True; run_<tag>.json (top 10 rules +
-    averages) is always written.
-    """
-    if save_full_rules:
-        rows = []
-        for r in evaluated_rules:
-            row = {'antecedent': str(r['antecedent']), 'consequent': str(r['consequent'])}
-            for k in ('support', 'support_ant', 'confidence', 'lift', 'zhang', 'confidence_zhang', 'hop_distance_min', 'hop_distance_max'):
-                if k in r:
-                    row[k] = r[k]
-            rows.append(row)
-        rules_df = pd.DataFrame(rows)
-        rules_df.to_csv(run_dir / f'rules_{tag}.csv', index=False)
-
-    results = {
-        'tag': tag,
-        'config': dataclasses.asdict(config),
-        'n_rules_total': len(all_rules),
-        'n_rules_after_filter': len(evaluated_rules),
-        'averages': averages,
-        'top_rules': evaluated_rules[:10],
-    }
-    with open(run_dir / f'run_{tag}.json', 'w') as f:
-        json.dump(results, f, indent=2)
 
 
 def _sample_params(trial: optuna.Trial, base_config: Config) -> Config:
@@ -101,69 +64,22 @@ def _objective(
     Returns 0.0 as a fallback when no rules are extracted.
     """
     config = _sample_params(trial, base_config)
-
-    # Each trial gets its own subdirectory for its checkpoint and sampled config
-    trial_dir = run_dir / f'trial_{trial.number:04d}'
-    trial_dir.mkdir(parents=True, exist_ok=True)
-    config.checkpoint_path = str(trial_dir / 'best_model.pt')
-
-    with open(trial_dir / 'config.json', 'w') as f:
-        json.dump(dataclasses.asdict(config), f, indent=2)
-
-    torch.manual_seed(base_config.random_seed)
-    torch.cuda.manual_seed_all(base_config.random_seed)
-
-    sample = dataset[0]
-    model = GraphAutoEncoder(config, sample.metadata(), dataset.gb)
-    model.to(device)
-
-    trainer = Trainer(model, dataset, config, device)
-    t0 = timer()
-    history = trainer.train()
-    trial.set_user_attr('training_time_s', round(timer() - t0, 1))
-
-    best_val_loss = min(history['val'])
-    best_epoch = history['val'].index(best_val_loss) + 1
-    trial.set_user_attr('best_val_loss', best_val_loss)
-    trial.set_user_attr('best_epoch', best_epoch)
-
-    # Load the best checkpoint — training ends at the last epoch but the saved
-    # checkpoint is from the epoch with the lowest val loss
-    checkpoint = torch.load(config.checkpoint_path, weights_only=False)
-    model.load_state_dict(checkpoint['model_state_dict'])
-    model.eval()
-
+    # random_seed is inherited unchanged from base_config (via _sample_params' deepcopy) -- every
+    # trial uses the same seed, see run_hpo()'s TPESampler comment for why that matters
     # Override extraction settings for HPO: evaluate all rules (no filter), skip hop distance computation
     config.filter_rules = False
     config.compute_hop_distance = False
 
-    extractor = RuleExtractor(model, dataset.gb, dataset, config, device)
-    t0 = timer()
-    rules = extractor.extract()
-    trial.set_user_attr('extraction_time_s', round(timer() - t0, 1))
+    # Each trial gets its own subdirectory for its checkpoint, sampled config, and run_gae.json
+    trial_dir = run_dir / f'trial_{trial.number:04d}'
+    trial_dir.mkdir(parents=True, exist_ok=True)
 
-    if not rules:
-        trial.set_user_attr('n_rules', 0)
-        trial.set_user_attr('avg_confidence', 0.0)
-        trial.set_user_attr('avg_zhang', 0.0)
-        trial.set_user_attr('avg_confidence_zhang', 0.0)
-        _save_rules_output([], {}, rules, trial_dir, 'gae', config, save_full_rules=False)
-        return 0.0
+    _, _, summary = run_experiment(config, dataset, device, trial_dir, tag='gae', save_full_rules=False)
 
-    evaluator = RuleEvaluator(dataset, config, device, split='train')
-    t0 = timer()
-    evaluated_rules, averages = evaluator.evaluate(rules)  # compute all metrics; confidence_zhang needs support_ant/con anyway
-    trial.set_user_attr('evaluation_time_s', round(timer() - t0, 1))
+    for key, value in summary.items():
+        trial.set_user_attr(key, value)
 
-    score = averages.get('confidence_zhang', 0.0)
-
-    trial.set_user_attr('n_rules', len(rules))
-    for metric, value in averages.items():
-        trial.set_user_attr(f'avg_{metric}', value)
-
-    _save_rules_output(evaluated_rules, averages, rules, trial_dir, 'gae', config, save_full_rules=False)
-
-    return score
+    return summary.get('avg_confidence_zhang', 0.0)
 
 
 def run_hpo(
@@ -176,7 +92,7 @@ def run_hpo(
 
     Study metadata (params, objective values) is persisted in a SQLite database inside run_dir.
     Each trial subdirectory holds its checkpoint, config, and run_gae.json (not the full rules_gae.csv,
-    which would hold every rule uncapped -- see _save_rules_output()'s save_full_rules), and a
+    which would hold every rule uncapped -- see src/experiment.py's run_experiment()/save_full_rules), and a
     trials.csv summary (one row per trial, same as the Aerial/RuleNaps baselines' run_hpo()) is
     written on return.
 
@@ -196,12 +112,18 @@ def run_hpo(
         else optuna.pruners.NopPruner()
     )
 
+    # Seeding the sampler only fixes the search trajectory going forward -- studies (or the parts of
+    # studies) that ran before this line was added used an unseeded TPESampler, so rerunning this HPO
+    # script from scratch with the same random_seed will not reproduce the exact same sequence of
+    # sampled hyperparameters for those earlier trials, even though each trial's own training is
+    # reproducible given the hyperparameters it happened to sample.
     study = optuna.create_study(
         study_name=base_config.hpo_study_name,
         storage=storage,
         direction='maximize',
         load_if_exists=True,  # resumes an existing study with the same name
         pruner=pruner,
+        sampler=optuna.samplers.TPESampler(seed=base_config.random_seed),
     )
 
     def _log_trial(study: optuna.Study, trial: optuna.trial.FrozenTrial) -> None:
